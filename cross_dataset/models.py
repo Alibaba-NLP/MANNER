@@ -316,6 +316,9 @@ class ProtoBertForTokenClassification(BertForTokenClassification):
         active_types = types.reshape(-1)>0
         active_labels = types.reshape(-1)[active_types] - 1
         active_logits = type_logits.reshape(-1, T)[active_types]
+        if active_labels.numel() == 0:
+            # An all-background episode has no entity-type supervision.
+            return active_logits.sum()
         loss = self.type_loss(active_logits, active_labels, reduction="mean")
 
         return loss
@@ -377,7 +380,7 @@ class ProtoBertForTokenClassification(BertForTokenClassification):
             query_hiddens = None if len(query_hiddens) == 0 else query_hiddens
     
             t, memory = entity_types.get_similar_memory(
-                support_hiddens if support_hiddens is not None else torch.zeros_like(support_entity_hidden_filter[0]).unsqueeze(0), 
+                support_hiddens if support_hiddens is not None else support_entity_hidden_filter.new_zeros((1, D)),
                 # entity_types.types_dict[types_list[typ-1]]
             )
             top_k_indices = list(torch.argsort(t, descending=True).detach().cpu().numpy()[:top_k])
@@ -476,7 +479,7 @@ class ProtoBertForTokenClassification(BertForTokenClassification):
             support_hiddens = None if len(support_hiddens)==0 else support_hiddens
     
             t, memory = entity_types.get_similar_memory(
-                support_hiddens if support_hiddens is not None else torch.zeros_like(support_entity_hidden_filter[0]).unsqueeze(0), 
+                support_hiddens if support_hiddens is not None else support_entity_hidden_filter.new_zeros((1, D)),
                 # entity_types.types_dict[types_list[typ-1]]
             )
             top_k_indices = list(torch.argsort(t, descending=True).detach().cpu().numpy()[:top_k])
